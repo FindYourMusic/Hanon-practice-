@@ -1,1 +1,16 @@
-{"name":"Hanon Practice Randomizer","short_name":"Hanon Practice","description":"Randomized Hanon practice strategies and tempo tracking.","start_url":"./","scope":"./","display":"standalone","background_color":"#f3efe7","theme_color":"#704a35","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
+{
+  "name": "Hanon Practice Randomizer",
+  "short_name": "Hanon Practice",
+  "description": "Randomized Hanon practice assignments with simple tempo tracking.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4efe7",
+  "theme_color": "#6f4935",
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

@@ -1,10 +1,214 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#704a35"><title>Hanon Practice</title><link rel="manifest" href="manifest.webmanifest"><style>body{margin:0;background:#f3efe7;color:#24211d;font-family:system-ui,-apple-system,Segoe UI,sans-serif}.app{max-width:520px;margin:auto;padding:12px}.card{background:#fffdf8;border:1px solid #d8cfc3;border-radius:18px;padding:15px;margin:11px 0}.hero{text-align:center}.exercise{font:800 2.8rem Georgia,serif;color:#704a35}.row{padding:9px 0;border-top:1px solid #d8cfc3;text-align:left}.label{display:block;font-size:.69rem;font-weight:800;text-transform:uppercase;color:#736b61}.random{width:100%;min-height:56px;border:0;border-radius:15px;background:#704a35;color:white;font-size:1.05rem;font-weight:800}.tempo{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center;gap:9px}.tempo button,.result{min-height:46px;border:1px solid #d8cfc3;border-radius:12px;background:#eadfd2}.bpm{font-size:2rem;font-weight:800}.results{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}.history{padding-left:20px}.status{min-height:1.3em;text-align:center;color:#356348;font-weight:700;font-size:.8rem}@media(prefers-color-scheme:dark){body{background:#201d19;color:#f4ede4}.card{background:#2a2621;border-color:#4a4239}.row{border-color:#4a4239}.label{color:#bbb1a5}.tempo button,.result{background:#44362c;color:#f4ede4;border-color:#4a4239}}</style></head><body><main class="app"><section class="card hero"><h1>Hanon Practice</h1><div id="ex" class="exercise">Hanon 1</div><div id="assignment"></div><button id="random" class="random">Randomize</button></section><section class="card"><h2>Tempo</h2><div class="tempo"><button id="minus" aria-label="Decrease tempo">-</button><div><div id="bpm" class="bpm">60</div><small>BPM</small></div><button id="plus" aria-label="Increase tempo">+</button></div><div class="results"><button class="result" data-result="Clean">Clean</button><button class="result" data-result="Almost">Almost</button><button class="result" data-result="Needs work">Needs work</button></div><p id="status" class="status" aria-live="polite"></p></section><section class="card"><h2>Session log</h2><ol id="history" class="history"><li>No attempts yet.</li></ol></section></main><script>
-const major=['C major','Db major','D major','Eb major','E major','F major','Gb major','G major','Ab major','A major','Bb major','B major'];
-const minor=['C minor','C# minor','D minor','Eb minor','E minor','F minor','F# minor','G minor','G# minor','A minor','Bb minor','B minor'];
-const modes=['C Ionian','D Dorian','E Phrygian','F Lydian','G Mixolydian','A Aeolian','B Locrian'];
-const hands=['HS','HT','RH','LH'], directions=['Up + down','Up only','Down only'], dynamics=['All p','All forte','1st note soft, other 4 forte','Rotate the soft note','Rotate the loud note'], touch=['Legato','Staccato','Long-short','Short-long','Rotate the focused note'];
-let bpm=Number(localStorage.getItem('bpm')||60), current=null, last=null, log=JSON.parse(localStorage.getItem('log')||'[]'); const $=s=>document.querySelector(s), pick=a=>a[Math.floor(Math.random()*a.length)];
-function generate(){let n=1+Math.floor(Math.random()*20); while(n===last)n=1+Math.floor(Math.random()*20); last=n; current={n,key:pick([...major,...minor,...modes]),hand:pick(hands),direction:pick(directions),dynamic:pick(dynamics),touch:pick(touch)}; $('#ex').textContent='Hanon '+n; $('#assignment').innerHTML=[['Key / mode',current.key],['Hands',current.hand],['Direction',current.direction],['Dynamics',current.dynamic],['Touch / rhythm',current.touch]].map(x=>`<div class="row"><span class="label">${x[0]}</span><strong>${x[1]}</strong></div>`).join('');}
-function showBpm(){bpm=Math.max(20,Math.min(240,bpm));$('#bpm').textContent=bpm;localStorage.setItem('bpm',bpm)} function render(){const h=$('#history');h.innerHTML=log.length?log.slice().reverse().map(x=>`<li><strong>${x.bpm} BPM · ${x.result}</strong><br>Hanon ${x.n} · ${x.key} · ${x.hand}</li>`).join(''):'<li>No attempts yet.</li>'}
-$('#random').onclick=generate;$('#minus').onclick=()=>{bpm-=2;showBpm()};$('#plus').onclick=()=>{bpm+=2;showBpm()};document.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>{log.push({...current,bpm,result:b.dataset.result});log=log.slice(-100);localStorage.setItem('log',JSON.stringify(log));render();$('#status').textContent=`${b.dataset.result} at ${bpm} BPM logged.`});showBpm();render();generate();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#6f4935">
+  <meta name="description" content="Randomized Hanon practice assignments with simple tempo tracking.">
+  <title>Hanon Practice</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <style>
+    :root{--bg:#f4efe7;--card:#fffdf9;--ink:#241d18;--muted:#70675f;--line:#ddd3c8;--brown:#6f4935;--brown2:#8b6249;--soft:#efe5da;--green:#2d8a50;--blue:#3278cf;--amber:#e9a91c;--red:#d95757;--good:#e7f4e9;--shadow:0 6px 20px rgba(62,43,28,.07)}
+    *{box-sizing:border-box}html{background:var(--bg)}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.35}.app{width:min(100%,560px);margin:auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom))}.top{display:flex;align-items:center;gap:12px;padding:8px 4px 12px}.brand-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;background:var(--brown);color:white;font-size:1.45rem;font-weight:900}.top h1{font-family:Georgia,serif;font-size:1.55rem;line-height:1;margin:0}.tagline{margin:4px 0 0;color:var(--muted);font-size:.82rem}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:11px;box-shadow:var(--shadow)}.intro{background:#f0ece7;text-align:center}.intro h2,.resume h2{font-size:1.05rem;margin:0 0 6px}.intro p,.resume p{font-size:.84rem;margin:0}.resume{background:var(--good);text-align:center}.hidden{display:none!important}.assignment-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:4px}.assignment-head h2{font:800 2rem Georgia,serif;color:var(--brown);margin:0}.version{color:var(--muted);font-size:.7rem;font-weight:750}.rows{margin:5px 0 12px}.row{display:grid;grid-template-columns:110px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.row:first-child{border-top:0}.label{font-size:.72rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}.value{font-size:.94rem;font-weight:700;overflow-wrap:anywhere}.randomize{width:100%;min-height:58px;border:0;border-radius:15px;background:var(--brown);color:white;font-size:1.08rem;font-weight:850;letter-spacing:.01em;box-shadow:0 5px 12px rgba(111,73,53,.22)}button{font:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid #185abc;outline-offset:3px}.section-title{font:750 1.08rem Georgia,serif;margin:0 0 11px}.tempo-grid{display:grid;grid-template-columns:58px 1fr 58px;align-items:center;gap:12px}.tempo-button{height:52px;border:1px solid var(--line);border-radius:14px;background:var(--soft);color:var(--ink);font-size:1.65rem;font-weight:800}.tempo-value{text-align:center}.tempo-value strong{display:block;font-size:2.55rem;line-height:1}.tempo-value span{display:block;margin-top:3px;font-size:.82rem;font-weight:800}.tempo-help{margin:10px 0 0;text-align:center;color:var(--muted);font-size:.76rem}.results{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.result{min-height:64px;border:0;border-radius:13px;padding:8px 5px;color:#fff;font-size:.78rem;font-weight:850}.clean{background:var(--green)}.almost{background:var(--blue)}.needs{background:var(--amber);color:#241d18}.tension{background:var(--red)}.status{min-height:0;margin-top:10px;padding:10px;border-radius:12px;background:var(--good);font-size:.8rem;text-align:center;font-weight:700}.status:empty{display:none}.history-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.history-head button{border:0;background:transparent;color:var(--brown);font-weight:800;padding:6px}.history{list-style:none;padding:0;margin:4px 0 0}.history li{padding:10px 0;border-top:1px solid var(--line);font-size:.78rem}.history li:first-child{border-top:0}.history-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.history-detail{color:var(--muted);margin-top:3px}.pill{border-radius:999px;padding:3px 8px;font-size:.7rem;font-weight:850;white-space:nowrap}.pill-clean{background:#ccebd3}.pill-almost{background:#cfe2fa}.pill-needs{background:#f9e3a9}.pill-tension{background:#f5cccc}.empty{color:var(--muted);text-align:center}.footer{text-align:center;color:var(--muted);font-size:.72rem;padding:4px 20px}.details{margin-top:8px}.details summary{color:var(--brown);font-size:.78rem;font-weight:800;cursor:pointer}.details p{font-size:.78rem;color:var(--muted);margin:7px 0 0}@media(max-width:390px){.app{padding-left:9px;padding-right:9px}.card{padding:13px}.row{grid-template-columns:96px 1fr}.results{grid-template-columns:repeat(2,1fr)}.result{min-height:52px}.top h1{font-size:1.4rem}}@media(prefers-color-scheme:dark){:root{--bg:#1e1a17;--card:#29231f;--ink:#f6eee7;--muted:#bcb0a5;--line:#4c4138;--brown:#d39a74;--brown2:#d39a74;--soft:#43362d;--good:#263c2d;--shadow:none}.brand-icon{background:#7a5038}.intro{background:#302a25}.resume{background:#263c2d}.needs{color:#211b16}.pill{color:#211b16}}
+  </style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <div class="brand-icon" aria-hidden="true">H</div>
+    <div><h1>Hanon Practice</h1><p class="tagline">A different way through Hanon.</p></div>
+  </header>
+
+  <section id="intro" class="card intro hidden" aria-labelledby="intro-title">
+    <h2 id="intro-title">Your practice assignment is ready.</h2>
+    <p>The app changes the key, hands, direction, articulation, rhythm, dynamics, and listening focus. Tempo stays under your control.</p>
+    <p>Start at the displayed tempo or adjust it before playing.</p>
+  </section>
+
+  <section id="resume" class="card resume hidden" aria-labelledby="resume-title">
+    <h2 id="resume-title">Welcome back.</h2>
+    <p>Your practice assignment is right where you left it.</p>
+  </section>
+
+  <section class="card" aria-labelledby="assignment-title">
+    <div class="assignment-head"><h2 id="assignment-title">Hanon 1</h2><span class="version">V2</span></div>
+    <div id="assignment-rows" class="rows" aria-live="polite"></div>
+    <button id="randomize" class="randomize" type="button">Randomize</button>
+    <details class="details"><summary>Practice definitions</summary><p><strong>Slurred:</strong> play each five-note figure as one slurred group, with a small release between groups. <strong>Focus:</strong> listen deliberately to the selected note without making it louder. <strong>Rotate focus:</strong> make five passes, focusing successively on notes 1–5.</p></details>
+  </section>
+
+  <section class="card" aria-labelledby="tempo-title">
+    <h2 id="tempo-title" class="section-title">Working Tempo</h2>
+    <div class="tempo-grid">
+      <button id="tempo-minus" class="tempo-button" type="button" aria-label="Decrease tempo by 2 BPM">−</button>
+      <div class="tempo-value"><strong id="tempo">60</strong><span>♩ = BPM</span></div>
+      <button id="tempo-plus" class="tempo-button" type="button" aria-label="Increase tempo by 2 BPM">+</button>
+    </div>
+    <p id="tempo-help" class="tempo-help">All tempos use the quarter note as the beat.</p>
+  </section>
+
+  <section class="card" aria-labelledby="result-title">
+    <h2 id="result-title" class="section-title">Record This Attempt</h2>
+    <div class="results">
+      <button class="result clean" type="button" data-result="Clean">Clean</button>
+      <button class="result almost" type="button" data-result="Almost">Almost</button>
+      <button class="result needs" type="button" data-result="Needs Work">Needs Work</button>
+      <button class="result tension" type="button" data-result="Stop / Tension">Stop / Tension</button>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card" aria-labelledby="history-title">
+    <div class="history-head"><h2 id="history-title" class="section-title">Practice History</h2><button id="toggle-history" type="button" class="hidden">See All</button></div>
+    <ul id="history" class="history"></ul>
+  </section>
+
+  <p class="footer">The randomizer chooses the practice conditions. You choose the tempo and when to move on.</p>
+</main>
+<script>
+(() => {
+  'use strict';
+  const STORAGE_KEY = 'hanonPracticeV2';
+  const MIN_TEMPO = 20;
+  const MAX_TEMPO = 240;
+  const HISTORY_PREVIEW = 3;
+
+  const options = {
+    tonalities: ['C major','D♭ major','D major','E♭ major','E major','F major','G♭ major','G major','A♭ major','A major','B♭ major','B major','C minor','C♯ minor','D minor','E♭ minor','E minor','F minor','F♯ minor','G minor','G♯ minor','A minor','B♭ minor','B minor','C Ionian','D Dorian','E Phrygian','F Lydian','G Mixolydian','A Aeolian','B Locrian'],
+    hands: ['HT','RH','LH'],
+    directions: ['Up and down','Up only','Down only'],
+    articulations: ['Legato','Staccato','Slurred'],
+    rhythms: ['16ths, as written','8th notes','Quarter notes','Half notes','Long-short','Short-long'],
+    dynamics: ['All p','All f','Crescendo ascending, diminuendo descending','Diminuendo ascending, crescendo descending','First note p, remaining notes f','First note f, remaining notes p','Rotate the soft note through positions 1–5','Rotate the loud note through positions 1–5'],
+    focuses: ['No special focus','Focus note 1','Focus note 2','Focus note 3','Focus note 4','Focus note 5','Rotate focus through notes 1–5']
+  };
+
+  const $ = (selector) => document.querySelector(selector);
+  const pick = (items) => items[Math.floor(Math.random() * items.length)];
+  const clampTempo = (value) => Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, Math.round(Number(value) || 60)));
+  const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2,9)}`;
+  const validStrings = (value, list) => typeof value === 'string' && list.includes(value);
+
+  function validAssignment(a) {
+    return a && Number.isInteger(a.hanon) && a.hanon >= 1 && a.hanon <= 20 &&
+      validStrings(a.tonality, options.tonalities) && validStrings(a.hands, options.hands) &&
+      validStrings(a.direction, options.directions) && validStrings(a.articulation, options.articulations) &&
+      validStrings(a.rhythm, options.rhythms) && validStrings(a.dynamics, options.dynamics) &&
+      validStrings(a.focus, options.focuses);
+  }
+
+  function migrateV1() {
+    const oldTempo = Number(localStorage.getItem('bpm'));
+    let oldHistory = [];
+    try { oldHistory = JSON.parse(localStorage.getItem('log') || '[]'); } catch (_) {}
+    return {
+      schemaVersion: 2,
+      hasLaunched: false,
+      workingTempo: clampTempo(Number.isFinite(oldTempo) ? oldTempo : 60),
+      currentAssignment: null,
+      previousHanon: null,
+      history: Array.isArray(oldHistory) ? oldHistory.map(item => ({
+        id: uid(), timestamp: new Date().toISOString(), hanon: Number(item.n) || 1,
+        tonality: item.key || 'C major', hands: item.hand === 'HS' ? 'HT' : (item.hand || 'HT'),
+        direction: item.direction || 'Up and down', articulation: item.articulation || 'Legato',
+        rhythm: item.rhythm || '16ths, as written', dynamics: item.dynamic || 'All p',
+        focus: item.focus || 'No special focus', attemptedTempo: clampTempo(item.bpm || 60),
+        result: item.result === 'Needs work' ? 'Needs Work' : item.result
+      })).filter(x => ['Clean','Almost','Needs Work','Stop / Tension'].includes(x.result)) : []
+    };
+  }
+
+  function loadState() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (parsed && parsed.schemaVersion === 2) {
+        return {
+          schemaVersion: 2, hasLaunched: Boolean(parsed.hasLaunched),
+          workingTempo: clampTempo(parsed.workingTempo),
+          currentAssignment: validAssignment(parsed.currentAssignment) ? parsed.currentAssignment : null,
+          previousHanon: Number.isInteger(parsed.previousHanon) ? parsed.previousHanon : null,
+          history: Array.isArray(parsed.history) ? parsed.history : []
+        };
+      }
+    } catch (_) {}
+    return migrateV1();
+  }
+
+  let state = loadState();
+  const firstLaunch = !state.hasLaunched;
+  let showAllHistory = false;
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch (_) { $('#status').textContent = 'Practice continues, but this browser could not save local state.'; }
+  }
+
+  function generateAssignment() {
+    let hanon = 1 + Math.floor(Math.random() * 20);
+    if (Number.isInteger(state.previousHanon)) {
+      while (hanon === state.previousHanon) hanon = 1 + Math.floor(Math.random() * 20);
+    }
+    return { id: uid(), hanon, tonality: pick(options.tonalities), hands: pick(options.hands), direction: pick(options.directions), articulation: pick(options.articulations), rhythm: pick(options.rhythms), dynamics: pick(options.dynamics), focus: pick(options.focuses) };
+  }
+
+  if (!state.currentAssignment) state.currentAssignment = generateAssignment();
+  state.hasLaunched = true;
+  saveState();
+
+  function renderAssignment() {
+    const a = state.currentAssignment;
+    $('#assignment-title').textContent = `Hanon ${a.hanon}`;
+    const rows = [['Key / Mode',a.tonality],['Hands',a.hands],['Direction',a.direction],['Articulation',a.articulation],['Rhythm',a.rhythm],['Dynamics',a.dynamics],['Focus',a.focus]];
+    $('#assignment-rows').innerHTML = rows.map(([label,value]) => `<div class="row"><span class="label">${label}</span><span class="value">${value}</span></div>`).join('');
+  }
+
+  function renderTempo() { $('#tempo').textContent = state.workingTempo; }
+  function resultClass(result) { return result === 'Clean' ? 'pill-clean' : result === 'Almost' ? 'pill-almost' : result === 'Needs Work' ? 'pill-needs' : 'pill-tension'; }
+  function formatDate(iso) { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }
+
+  function renderHistory() {
+    const list = $('#history');
+    if (!state.history.length) {
+      list.innerHTML = `<li class="empty">${firstLaunch ? 'Your completed attempts will appear here.' : 'No attempts yet. Your current assignment is ready when you are.'}</li>`;
+      $('#toggle-history').classList.add('hidden'); return;
+    }
+    const items = showAllHistory ? state.history.slice().reverse() : state.history.slice(-HISTORY_PREVIEW).reverse();
+    list.innerHTML = items.map(a => `<li><div class="history-top"><strong>${formatDate(a.timestamp)} · ${a.attemptedTempo} BPM</strong><span class="pill ${resultClass(a.result)}">${a.result}</span></div><div class="history-detail">Hanon ${a.hanon} · ${a.tonality} · ${a.hands}</div><details class="details"><summary>Full assignment</summary><p>${a.direction} · ${a.articulation} · ${a.rhythm}<br>${a.dynamics}<br>${a.focus}</p></details></li>`).join('');
+    const toggle = $('#toggle-history');
+    if (state.history.length > HISTORY_PREVIEW) { toggle.classList.remove('hidden'); toggle.textContent = showAllHistory ? 'Show Recent' : 'See All'; }
+    else toggle.classList.add('hidden');
+  }
+
+  function adjustTempo(delta) { state.workingTempo = clampTempo(state.workingTempo + delta); saveState(); renderTempo(); }
+
+  function logAttempt(result) {
+    const attemptedTempo = state.workingTempo;
+    const a = state.currentAssignment;
+    state.history.push({ id: uid(), timestamp: new Date().toISOString(), hanon:a.hanon, tonality:a.tonality, hands:a.hands, direction:a.direction, articulation:a.articulation, rhythm:a.rhythm, dynamics:a.dynamics, focus:a.focus, attemptedTempo, result });
+    if (state.history.length > 500) state.history = state.history.slice(-500);
+    const delta = result === 'Clean' ? 2 : result === 'Needs Work' ? -2 : result === 'Stop / Tension' ? -4 : 0;
+    state.workingTempo = clampTempo(state.workingTempo + delta);
+    saveState(); renderTempo(); renderHistory();
+    const resultText = result === 'Stop / Tension' ? 'Stopped for tension' : result;
+    const tempoText = delta === 0 ? `Working tempo remains ♩ = ${state.workingTempo}.` : `Next working tempo: ♩ = ${state.workingTempo}.`;
+    $('#status').textContent = `${resultText} at ♩ = ${attemptedTempo}. ${tempoText} Assignment retained. Repeat it or choose Randomize for a new assignment.`;
+  }
+
+  $('#randomize').addEventListener('click', () => { state.previousHanon = state.currentAssignment.hanon; state.currentAssignment = generateAssignment(); saveState(); renderAssignment(); $('#status').textContent = 'New assignment ready. Working tempo and practice history retained.'; window.scrollTo({top:0,behavior:'smooth'}); });
+  $('#tempo-minus').addEventListener('click', () => adjustTempo(-2));
+  $('#tempo-plus').addEventListener('click', () => adjustTempo(2));
+  document.querySelectorAll('[data-result]').forEach(button => button.addEventListener('click', () => logAttempt(button.dataset.result)));
+  $('#toggle-history').addEventListener('click', () => { showAllHistory = !showAllHistory; renderHistory(); });
+
+  if (firstLaunch) $('#intro').classList.remove('hidden'); else { $('#resume').classList.remove('hidden'); $('#tempo-help').classList.add('hidden'); }
+  renderAssignment(); renderTempo(); renderHistory();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).catch(() => {}));
+  }
+})();
+</script>
+</body>
+</html>
